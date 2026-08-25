@@ -16,7 +16,62 @@ import * as utils from '../lib/utils'
 export function b2bOrder () {
   return ({ body }: Request, res: Response, next: NextFunction) => {
     if (utils.isChallengeEnabled(challenges.rceChallenge) || utils.isChallengeEnabled(challenges.rceOccupyChallenge)) {
-      const orderLinesData = body.orderLinesData || ''
+      const orderLinesData = typeof body.orderLinesData === 'string' ? body.orderLinesData : ''
+
+      const lowerData = orderLinesData.toLowerCase()
+      const forbiddenWords = [
+        'this',
+        'constructor',
+        'prototype',
+        '__proto__',
+        'process',
+        'require',
+        'import',
+        'exec',
+        'spawn',
+        'function',
+        'global',
+        'globalthis',
+        'object',
+        'reflect',
+        'proxy',
+        'eval',
+        'arguments',
+        'mainmodule',
+        'child_process',
+        'fromcharcode',
+        'fromcodepoint',
+        'codepointat',
+        'charcodeat',
+        'concat',
+        'join',
+        'slice',
+        'substring',
+        'split',
+        'window',
+        'document',
+        'fs',
+        'os',
+        'path',
+        'atob',
+        'btoa',
+        'fetch'
+      ]
+
+      const hasForbiddenWord = forbiddenWords.some(word => lowerData.includes(word))
+      const hasForbiddenChar = orderLinesData.includes("'") || 
+                               orderLinesData.includes('"') || 
+                               orderLinesData.includes('`') || 
+                               orderLinesData.includes('\\') ||
+                               orderLinesData.includes('[') ||
+                               orderLinesData.includes(']')
+
+      if (hasForbiddenWord || hasForbiddenChar) {
+        res.status(400)
+        next(new Error('Invalid order lines data'))
+        return
+      }
+
       try {
         const sandbox = { safeEval, orderLinesData }
         vm.createContext(sandbox)

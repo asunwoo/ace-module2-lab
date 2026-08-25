@@ -7,6 +7,8 @@ import { type Request, type Response, type NextFunction } from 'express'
 import { AllHtmlEntities as Entities } from 'html-entities'
 import config from 'config'
 import fs from 'node:fs/promises'
+// @ts-expect-error FIXME due to non-existing type definitions for notevil
+import { eval as safeEval } from 'notevil'
 
 import * as challengeUtils from '../lib/challengeUtils'
 import { themes } from '../views/themes/themes'
@@ -58,7 +60,16 @@ export function getUserProfile () {
         if (!code) {
           throw new Error('Username is null')
         }
-        username = eval(code) // eslint-disable-line no-eval
+        const dangerousKeywords = [
+          'process', 'require', 'exec', 'spawn', 'constructor',
+          'prototype', '__proto__', 'global', 'import', 'Function',
+          'eval', 'window', 'document', 'globalThis', 'fs', 'child_process'
+        ]
+        const lowercaseCode = code.toLowerCase()
+        if (dangerousKeywords.some(keyword => lowercaseCode.includes(keyword))) {
+          throw new Error('Blocked execution of unsafe code')
+        }
+        username = safeEval(code)
       } catch (err) {
         username = '\\' + username
       }
